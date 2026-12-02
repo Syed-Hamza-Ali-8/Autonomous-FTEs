@@ -3,11 +3,13 @@
 Settings are split by concern so a script only requires the variables it actually uses.
 """
 
+import os
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from tollgate.clock import Clock, FixedClock, SystemClock
@@ -16,6 +18,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = REPO_ROOT / ".env"
 
 _COMMON = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
+
+
+def _default_budget_ledger() -> Path:
+    if os.getenv("VERCEL"):
+        return Path(tempfile.gettempdir()) / ".tollgate" / "token_spend.jsonl"
+    return REPO_ROOT / ".tollgate" / "token_spend.jsonl"
 
 
 class LLMSettings(BaseSettings):
@@ -35,7 +43,7 @@ class LLMSettings(BaseSettings):
     # Pre-flight reserve for one chat turn (Section 2.3: 2-6 calls x 2-4k tokens).
     llm_turn_token_estimate: int = 8_000
     # Append-only spend ledger outside the DB (survives `supabase db reset`); git-ignored.
-    llm_budget_ledger: Path = REPO_ROOT / ".tollgate" / "token_spend.jsonl"
+    llm_budget_ledger: Path = Field(default_factory=_default_budget_ledger)
     # Groq's docs (rate-limits page, checked 2026-11-07) do not say whether a 429-rejected request
     # consumes tokens. Unknown -> over-count: the ledger charges each rejected request this much
     # (largest observed call: 2,062 tokens). run_log keeps only what the provider reported.
@@ -66,6 +74,8 @@ class SupabaseSettings(BaseSettings):
     supabase_url: str
     supabase_anon_key: SecretStr
     supabase_service_role_key: SecretStr | None = None
+    db_pool_min_size: int = Field(default_factory=lambda: 0 if os.getenv("VERCEL") else 1)
+    db_pool_max_size: int = Field(default_factory=lambda: 2 if os.getenv("VERCEL") else 10)
 
 
 ASYMMETRIC_ALGS = frozenset({"ES256", "RS256"})

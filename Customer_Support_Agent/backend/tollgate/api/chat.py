@@ -4,7 +4,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import EventSourceResponse
 from pydantic import BaseModel, Field
 
@@ -50,8 +50,9 @@ async def prepared_turn(body: ChatRequest, customer: Customer, pool: Pool) -> Ch
 
 @router.post("/chat", response_class=EventSourceResponse)
 async def chat(
-    request: Request, turn: Annotated[ChatTurn, Depends(prepared_turn)], pool: Pool
+    request: Request, response: Response, turn: Annotated[ChatTurn, Depends(prepared_turn)], pool: Pool
 ) -> AsyncIterator[ChatEvent]:
+    response.headers["X-Accel-Buffering"] = "no"
     llm: LLMRuntime = request.app.state.llm
     async for event in run_turn(pool, llm, turn, request.app.state.clock):
         yield event  # type: ignore[misc]  # runner yields ChatEvent members

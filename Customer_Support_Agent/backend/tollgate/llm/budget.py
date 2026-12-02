@@ -7,29 +7,40 @@ limits run on the wall clock, not on the eval's pinned clock (tests/test_clock.p
 """
 
 import json
+import logging
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from tollgate.db import Conn
 from tollgate.errors import BudgetExceededError
 
+log = logging.getLogger(__name__)
+
 
 def record_spend(ledger: Path, model: str, tokens: int) -> None:
     """Append one real run's spend. Never rewritten; one JSON object per line."""
     if tokens <= 0:
         return
-    ledger.parent.mkdir(parents=True, exist_ok=True)
     line = json.dumps({"at": datetime.now(UTC).isoformat(), "model": model, "tokens": tokens})
-    with ledger.open("a") as f:
-        f.write(line + "\n")
+    try:
+        ledger.parent.mkdir(parents=True, exist_ok=True)
+        with ledger.open("a") as f:
+            f.write(line + "\n")
+    except OSError as exc:
+        log.warning("cannot write token spend ledger %s: %s", ledger, exc)
 
 
 def ledger_tokens_24h(ledger: Path, model: str) -> int:
-    if not ledger.exists():
+    try:
+        if not ledger.exists():
+            return 0
+        raw_text = ledger.read_text()
+    except OSError as exc:
+        log.warning("cannot read token spend ledger %s: %s", ledger, exc)
         return 0
     since = datetime.now(UTC) - timedelta(hours=24)
     total = 0
-    for raw in ledger.read_text().splitlines():
+    for raw in raw_text.splitlines():
         if not raw.strip():
             continue
         row = json.loads(raw)

@@ -12,8 +12,8 @@ Conn = asyncpg.Connection | PoolConnectionProxy
 async def create_pool(settings: SupabaseSettings) -> asyncpg.Pool:
     pool = await asyncpg.create_pool(
         settings.database_url.get_secret_value(),
-        min_size=1,
-        max_size=10,
+        min_size=settings.db_pool_min_size,
+        max_size=settings.db_pool_max_size,
         server_settings={"search_path": "app", "application_name": "tollgate-api"},
     )
     if pool is None:  # asyncpg types the result as optional

@@ -19,6 +19,7 @@ provider limits run on the wall clock, and the window must carry across processe
 
 import asyncio
 import json
+import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
@@ -30,6 +31,7 @@ from agents import Model, ModelResponse
 from openai.types.responses import ResponseCompletedEvent
 
 WINDOW_S = 60.0
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -74,13 +76,17 @@ class TokenThrottle:
     _largest_output: int = MIN_OUTPUT_RESERVE
 
     def __post_init__(self) -> None:
-        if self.window_file is not None and self.window_file.exists():
-            t = self.now()
-            for raw in self.window_file.read_text().splitlines():
-                if raw.strip():
-                    row = json.loads(raw)
-                    if t - row["at"] < WINDOW_S:
-                        self._entries.append(_Entry(row["at"], int(row["tokens"])))
+        if self.window_file is not None:
+            try:
+                if self.window_file.exists():
+                    t = self.now()
+                    for raw in self.window_file.read_text().splitlines():
+                        if raw.strip():
+                            row = json.loads(raw)
+                            if t - row["at"] < WINDOW_S:
+                                self._entries.append(_Entry(row["at"], int(row["tokens"])))
+            except OSError as exc:
+                log.warning("cannot read throttle window %s: %s", self.window_file, exc)
 
     def _prune(self, t: float) -> None:
         self._entries = [e for e in self._entries if t - e.at < WINDOW_S]
@@ -88,11 +94,14 @@ class TokenThrottle:
     def _save(self) -> None:
         if self.window_file is None:
             return
-        self.window_file.parent.mkdir(parents=True, exist_ok=True)
         self._prune(self.now())
-        self.window_file.write_text(
-            "".join(json.dumps({"at": e.at, "tokens": e.tokens}) + "\n" for e in self._entries)
-        )
+        try:
+            self.window_file.parent.mkdir(parents=True, exist_ok=True)
+            self.window_file.write_text(
+                "".join(json.dumps({"at": e.at, "tokens": e.tokens}) + "\n" for e in self._entries)
+            )
+        except OSError as exc:
+            log.warning("cannot write throttle window %s: %s", self.window_file, exc)
 
     @property
     def limit(self) -> int:
