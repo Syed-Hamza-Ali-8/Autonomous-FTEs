@@ -4,7 +4,7 @@ services:
   - type: web
     name: tollgate-api
     runtime: docker
-    plan: starter # placeholder: choose your desired plan in the Render dashboard
+    plan: free # placeholder: choose your desired plan in the Render dashboard
     numInstances: 1
     dockerfilePath: ./Customer_Support_Agent/backend/Dockerfile
     dockerContext: ./Customer_Support_Agent/backend
