@@ -8,7 +8,8 @@
 FROM python:3.12.3-slim-bookworm
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.3 /uv /usr/local/bin/uv
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    LLM_BUDGET_LEDGER=/app/.tollgate/token_spend.jsonl
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
@@ -18,5 +19,12 @@ COPY tollgate ./tollgate
 RUN uv sync --frozen --no-dev
 COPY eval/runs/eval ./eval/runs/eval
 
+RUN groupadd --system tollgate \
+    && useradd --system --gid tollgate --home-dir /app --no-create-home tollgate \
+    && mkdir -p /app/.tollgate \
+    && chown -R tollgate:tollgate /app/.tollgate
+
+USER tollgate
+
 EXPOSE 8000
-CMD ["uv", "run", "--no-sync", "uvicorn", "tollgate.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec /app/.venv/bin/uvicorn tollgate.main:app --host 0.0.0.0 --port \"${PORT:-8000}\""]

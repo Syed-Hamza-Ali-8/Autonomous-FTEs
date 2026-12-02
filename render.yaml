@@ -1,0 +1,52 @@
+# Render Blueprint for the Tollgate FastAPI backend.
+# Move this file to the GitHub monorepo root (Autonomous-FTEs/render.yaml) before deploying via Render Blueprints.
+services:
+  - type: web
+    name: tollgate-api
+    runtime: docker
+    plan: starter # placeholder: choose your desired plan in the Render dashboard
+    numInstances: 1
+    dockerfilePath: ./Customer_Support_Agent/backend/Dockerfile
+    dockerContext: ./Customer_Support_Agent/backend
+    healthCheckPath: /healthz
+    envVars:
+      - key: LLM_PROVIDER
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_BASE_URL
+        sync: false
+      - key: GEMINI_BASE_URL
+        sync: false
+      - key: MODEL_STRONG
+        sync: false
+      - key: LLM_DAILY_TOKEN_BUDGET
+        sync: false
+      - key: LLM_TURN_TOKEN_ESTIMATE
+        sync: false
+      - key: LLM_BUDGET_LEDGER
+        sync: false
+      - key: LLM_REJECTED_REQUEST_TOKENS
+        sync: false
+      - key: LLM_TOKENS_PER_MINUTE
+        sync: false
+      - key: LLM_REQUESTS_PER_MINUTE
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: AUTH_JWT_MODE
+        sync: false
+      - key: AUTH_JWT_ALGORITHMS
+        sync: false
+      - key: AUTH_JWT_SECRET
+        sync: false
+      - key: AUTH_AUDIENCE
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false

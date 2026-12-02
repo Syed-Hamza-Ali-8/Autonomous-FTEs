@@ -41,6 +41,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.clock = AppSettings().clock()  # decisions read time only from here
     # Paced under the provider's per-minute limits, as eval runs are (owner, 2026-11-14): a turn waits for
     # headroom instead of failing mid-turn. The window file is shared with eval runs (read at start-up).
+    llm_settings.llm_budget_ledger.parent.mkdir(parents=True, exist_ok=True)
     throttle = TokenThrottle(
         llm_settings.llm_tokens_per_minute,
         llm_settings.llm_requests_per_minute,
